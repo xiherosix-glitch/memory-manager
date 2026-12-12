@@ -31,7 +31,7 @@ NIIF_INFO, NIIF_WARNING = 0x1, 0x2
 MF_STRING, MF_CHECKED, MF_SEPARATOR = 0x0, 0x8, 0x800
 TPM_RIGHTBUTTON, TPM_RETURNCMD, TPM_NONOTIFY = 0x2, 0x100, 0x80
 
-CMD_OPEN, CMD_CLEAN, CMD_ALERTS, CMD_WIDGET, CMD_AUTO, CMD_QUIT = 1, 2, 3, 4, 5, 9
+CMD_OPEN, CMD_CLEAN, CMD_ALERTS, CMD_WIDGET, CMD_AUTO, CMD_AUTOSTART, CMD_QUIT = 1, 2, 3, 4, 5, 6, 9
 
 
 class WNDCLASSW(ctypes.Structure):
@@ -201,6 +201,7 @@ class TrayIcon:
         self.alerts_enabled = True
         self.widget_enabled = True
         self.auto_enabled = True
+        self.autostart_enabled = False
         self.hwnd = None
         self.hicon = None
         self.taskbar_created = 0  # 창 생성 중에도 메시지가 오므로 미리 정의
@@ -278,6 +279,9 @@ class TrayIcon:
         user32.AppendMenuW(menu, MF_STRING | (MF_CHECKED if self.alerts_enabled else 0), CMD_ALERTS,
                            "메모리 부족 알림")
         user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
+        user32.AppendMenuW(menu, MF_STRING | (MF_CHECKED if self.autostart_enabled else 0), CMD_AUTOSTART,
+                           "Windows 시작 시 자동 실행")
+        user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
         user32.AppendMenuW(menu, MF_STRING, CMD_QUIT, "종료")
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
@@ -286,7 +290,7 @@ class TrayIcon:
                                     pt.x, pt.y, 0, self.hwnd, None)
         user32.PostMessageW(self.hwnd, WM_NULL, 0, 0)
         user32.DestroyMenu(menu)
-        name = {CMD_OPEN: "show", CMD_CLEAN: "clean", CMD_ALERTS: "toggle_alerts", CMD_WIDGET: "toggle_widget", CMD_AUTO: "toggle_auto", CMD_QUIT: "quit"}.get(cmd)
+        name = {CMD_OPEN: "show", CMD_CLEAN: "clean", CMD_ALERTS: "toggle_alerts", CMD_WIDGET: "toggle_widget", CMD_AUTO: "toggle_auto", CMD_AUTOSTART: "toggle_autostart", CMD_QUIT: "quit"}.get(cmd)
         if name:
             self.events.put(name)
 

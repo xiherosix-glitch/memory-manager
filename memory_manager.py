@@ -435,7 +435,12 @@ class App(tk.Tk):
         self.tray = TrayIcon()
         self.tray.alerts_enabled = self.settings["alerts"]
         self.tray.auto_enabled = self.settings["auto_clean"]
+        self.tray.autostart_enabled = is_autostart_enabled()
         self.widget = None
+        try:
+            self.iconbitmap(default=resource_path("app.ico"))
+        except Exception:
+            pass
         self.protocol("WM_DELETE_WINDOW", self.hide_to_tray if self.tray.ok else self.quit_app)
 
         self._style()
@@ -608,6 +613,8 @@ class App(tk.Tk):
             elif ev == "toggle_alerts":
                 self.alerts_var.set(not self.alerts_var.get())
                 self._on_alerts()
+            elif ev == "toggle_autostart":
+                self.toggle_autostart()
             elif ev == "quit":
                 self.quit_app()
                 return
@@ -959,14 +966,69 @@ class App(tk.Tk):
             self.flash("대기 목록 비우기에 실패했습니다 (권한 부족)")
         self._update_stats()
 
+    def toggle_autostart(self):
+        on = not is_autostart_enabled()
+        if set_autostart(on):
+            self.flash("✔ Windows 시작 시 자동 실행 " + ("켜짐" if on else "꺼짐"))
+        else:
+            self.flash("자동 실행 설정을 바꾸지 못했습니다")
+        self.tray.autostart_enabled = is_autostart_enabled()
+
     def relaunch_admin(self):
-        exe = sys.executable
-        pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
-        if os.path.exists(pyw):
-            exe = pyw
-        r = shell32.ShellExecuteW(None, "runas", exe, f'"{os.path.abspath(__file__)}" --relaunch', None, 1)
+        exe, args = launch_command("--relaunch")
+        r = shell32.ShellExecuteW(None, "runas", exe, args, None, 1)
         if r > 32:
             self.quit_app()
+
+
+# ───────────────────────── 실행 경로 / 자동 실행 ─────────────────────────
+FROZEN = getattr(sys, "frozen", False)  # PyInstaller 로 만든 .exe 로 실행 중인지
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "MemoryManager"
+
+
+def launch_command(extra=""):
+    """(실행 파일, 인자) — .exe 면 자기 자신, 파이썬이면 pythonw + 스크립트."""
+    if FROZEN:
+        return sys.executable, extra
+    exe = sys.executable
+    pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
+    if os.path.exists(pyw):
+        exe = pyw
+    return exe, f'"{os.path.abspath(__file__)}" {extra}'.strip()
+
+
+def resource_path(name):
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
+
+
+def is_autostart_enabled():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, RUN_NAME)
+            return True
+    except OSError:
+        return False
+
+
+def set_autostart(on):
+    """Windows 시작 시 트레이로 숨겨진 채 실행 (현재 사용자 레지스트리 Run 키)."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            if on:
+                exe, args = launch_command("--tray")
+                winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, f'"{exe}" {args}')
+            else:
+                try:
+                    winreg.DeleteValue(k, RUN_NAME)
+                except FileNotFoundError:
+                    pass
+        return True
+    except OSError:
+        return False
 
 
 def acquire_single_instance(wait_for_previous=False):
