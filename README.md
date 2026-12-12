@@ -42,3 +42,7 @@ pythonw memory_manager.py --tray   # 트레이에서 숨긴 채로 시작 (시�
 | `memory_manager.py` | 메인 앱 (UI, 메모리/프로세스 API, 자동 정리, 알림) |
 | `tray.py` | 트레이 아이콘 · 윈도우 알림 · 단일 인스턴스 (Win32 `Shell_NotifyIcon`) |
 | `메모리 관리자 실행.bat` | 더블클릭 실행용 |
+
+## 라이선스
+
+[MIT License](LICENSE) — 자유롭게 사용·수정·배포할 수 있습니다. 소프트웨어는 "있는 그대로" 제공되며 어떠한 보증도 하지 않습니다.
